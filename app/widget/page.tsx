@@ -1,7 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 
-export default function Widget() {
+function WidgetContent() {
+  const searchParams = useSearchParams()
+  const siteId = searchParams.get('site_id')
+
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
@@ -11,13 +15,18 @@ export default function Widget() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (!siteId) {
+      setError('Missing site ID in embed URL.')
+      return
+    }
+
     setError('')
     setLoading(true)
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, message }),
+        body: JSON.stringify({ name, email, message, siteId }),
       })
       const data = await res.json()
       if (data.id) {
@@ -32,13 +41,22 @@ export default function Widget() {
     }
   }
 
+  if (!siteId) {
+    return (
+      <div className="max-w-md mx-auto mt-12 p-6 bg-white rounded-xl shadow-lg border border-gray-100 font-sans text-center">
+        <h3 className="text-lg font-bold text-red-600 mb-1">Widget Configuration Error</h3>
+        <p className="text-xs text-gray-500">No `site_id` was provided in the iframe URL. Please check your embed code snippet.</p>
+      </div>
+    )
+  }
+
   if (result) {
     return (
       <div className="max-w-md mx-auto mt-12 p-6 bg-white rounded-xl shadow-lg border border-gray-100 font-sans">
         <div className="text-center">
           <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3 text-xl font-bold">✓</div>
           <h3 className="text-lg font-bold text-gray-900 mb-1">Message Sent!</h3>
-          <p className="text-sm text-gray-500 mb-4">Save your unique link below to check back for a reply:</p>
+          <p className="text-sm text-gray-500 mb-4">Save your unique tracking link below to check back for a reply:</p>
           <a
             href={`/contact/${result}`}
             className="block p-3 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg font-mono text-xs text-blue-600 break-all transition"
@@ -88,5 +106,13 @@ export default function Widget() {
         </button>
       </form>
     </div>
+  )
+}
+
+export default function WidgetPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-500">Loading widget...</div>}>
+      <WidgetContent />
+    </Suspense>
   )
 }
