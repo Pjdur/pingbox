@@ -17,9 +17,9 @@ export default function OwnerDashboard() {
   const [messages, setMessages] = useState<any[]>([]);
   const [replyText, setReplyText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
   const router = useRouter();
 
-  // 1. Check Auth & Load Site/Threads
   useEffect(() => {
     async function initDashboard() {
       const { data: { user } } = await supabase.auth.getUser();
@@ -29,7 +29,6 @@ export default function OwnerDashboard() {
       }
       setUser(user);
 
-      // Find or create site for this user
       let { data: userSites } = await supabase
         .from('sites')
         .select('*')
@@ -41,7 +40,7 @@ export default function OwnerDashboard() {
       if (!currentSite) {
         const { data: newSite } = await supabase
           .from('sites')
-          .insert({ owner_id: user.id, site_name: `${user.email}'s Site` })
+          .insert({ owner_id: user.id, site_name: `${user.email?.split('@')[0]}'s Site` })
           .select('*')
           .single();
         currentSite = newSite;
@@ -64,7 +63,6 @@ export default function OwnerDashboard() {
     initDashboard();
   }, [router]);
 
-  // 2. Real-time subscription for new threads & messages
   useEffect(() => {
     if (!site) return;
 
@@ -136,8 +134,16 @@ export default function OwnerDashboard() {
     router.push('/login');
   };
 
+  const embedCode = `<iframe src="${typeof window !== 'undefined' ? window.location.origin : ''}/widget?site_id=${site?.id}" width="100%" height="450px" style="border:none; border-radius:12px;"></iframe>`;
+
+  const copyEmbedCode = () => {
+    navigator.clipboard.writeText(embedCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   if (loading) {
-    return <div className="p-12 text-center text-gray-400 font-sans">Loading dashboard...</div>;
+    return <div className="p-12 text-center text-gray-400 font-sans">Loading your inbox...</div>;
   }
 
   return (
@@ -151,16 +157,25 @@ export default function OwnerDashboard() {
           </div>
           <button
             onClick={handleLogout}
-            className="text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 border rounded"
+            className="text-xs text-gray-500 hover:text-red-600 font-medium px-2 py-1 border rounded transition"
           >
-            Logout
+            Log out
           </button>
         </div>
 
+        {/* Embed Code Box with Copy Button */}
         <div className="p-3 bg-gray-50 border-b">
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Embed Code</p>
-          <code className="text-[10px] text-blue-600 bg-white p-1.5 rounded border block mt-1 select-all truncate">
-            &lt;iframe src=&quot;.../widget?site_id={site?.id}&quot;&gt;&lt;/iframe&gt;
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Your Embed Code</span>
+            <button
+              onClick={copyEmbedCode}
+              className="text-[10px] bg-blue-50 text-blue-600 hover:bg-blue-100 font-medium px-2 py-0.5 rounded transition"
+            >
+              {copied ? 'Copied!' : 'Copy Code'}
+            </button>
+          </div>
+          <code className="text-[10px] text-gray-600 bg-white p-1.5 rounded border block select-all truncate">
+            {embedCode}
           </code>
         </div>
 
@@ -181,7 +196,9 @@ export default function OwnerDashboard() {
             </div>
           ))}
           {threads.length === 0 && (
-            <div className="p-6 text-center text-xs text-gray-400">No messages yet. Embed your widget to start receiving inquiries!</div>
+            <div className="p-6 text-center text-xs text-gray-400 leading-relaxed">
+              No messages yet. Drop your widget snippet onto your website to start chatting with visitors!
+            </div>
           )}
         </div>
       </div>
@@ -193,7 +210,7 @@ export default function OwnerDashboard() {
             <div className="p-4 bg-white border-b flex items-center justify-between">
               <div>
                 <h2 className="font-bold text-gray-800 text-sm">{selectedThread.subject}</h2>
-                <p className="text-xs text-gray-500">{selectedThread.visitor_email || 'Anonymous'}</p>
+                <p className="text-xs text-gray-500">{selectedThread.visitor_email || 'Anonymous visitor'}</p>
               </div>
             </div>
 
@@ -221,12 +238,12 @@ export default function OwnerDashboard() {
                 type="text"
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Write a reply...."
+                placeholder="Write a reply..."
                 className="flex-1 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
+                className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shadow-sm"
               >
                 Send
               </button>
@@ -234,7 +251,7 @@ export default function OwnerDashboard() {
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-gray-400 text-sm">
-            Select a thread from the inbox to view the conversation
+            Select a conversation from the sidebar to view messages
           </div>
         )}
       </div>
