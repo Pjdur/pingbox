@@ -8,34 +8,15 @@ const supabase = createClient(
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, message } = await req.json()
+    const { name, email, message, siteId } = await req.json()
 
-    if (!name || !message) {
-      return NextResponse.json({ error: 'Name and message are required' }, { status: 400 })
-    }
-
-    // 1. Find or auto-create a default site for testing
-    let { data: sites } = await supabase.from('sites').select('id').limit(1)
-    
-    let siteId: string;
-    if (!sites || sites.length === 0) {
-      const { data: newSite, error: siteError } = await supabase
-        .from('sites')
-        .insert({ site_name: 'Default Test Site' })
-        .select('id')
-        .single()
-
-      if (siteError || !newSite) {
-        return NextResponse.json({ error: siteError?.message || 'Failed to create site context.' }, { status: 500 })
-      }
-      siteId = newSite.id
-    } else {
-      siteId = sites[0].id
+    if (!name || !message || !siteId) {
+      return NextResponse.json({ error: 'Name, message, and siteId are required' }, { status: 400 })
     }
 
     const threadId = crypto.randomUUID()
 
-    // 2. Create the thread
+    // 1. Create the thread linked to the specific site_id
     const { error: threadError } = await supabase.from('threads').insert({
       id: threadId,
       site_id: siteId,
@@ -47,7 +28,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: threadError.message }, { status: 400 })
     }
 
-    // 3. Insert initial message
+    // 2. Insert initial visitor message
     const { error: msgError } = await supabase.from('messages').insert({
       thread_id: threadId,
       sender_type: 'visitor',
