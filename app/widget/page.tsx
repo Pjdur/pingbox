@@ -1,6 +1,12 @@
 'use client'
-import { useState, Suspense } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+)
 
 function WidgetContent() {
   const searchParams = useSearchParams()
@@ -12,6 +18,29 @@ function WidgetContent() {
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  // Customization state
+  const [accentColor, setAccentColor] = useState('#2563eb')
+  const [welcomeMessage, setWelcomeMessage] = useState(
+    "Send a message and we'll reply directly to your tracking link."
+  )
+
+  useEffect(() => {
+    if (!siteId) return
+    async function loadSiteConfig() {
+      const { data } = await supabase
+        .from('sites')
+        .select('accent_color, welcome_message')
+        .eq('id', siteId)
+        .single()
+
+      if (data) {
+        if (data.accent_color) setAccentColor(data.accent_color)
+        if (data.welcome_message) setWelcomeMessage(data.welcome_message)
+      }
+    }
+    loadSiteConfig()
+  }, [siteId])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -45,7 +74,7 @@ function WidgetContent() {
     return (
       <div className="max-w-md mx-auto mt-12 p-6 bg-white rounded-xl shadow-lg border border-gray-100 font-sans text-center">
         <h3 className="text-lg font-bold text-red-600 mb-1">Widget Configuration Error</h3>
-        <p className="text-xs text-gray-500">No `site_id` was provided in the iframe URL. Please check your embed code snippet.</p>
+        <p className="text-xs text-gray-500">No `site_id` was provided in the iframe URL.</p>
       </div>
     )
   }
@@ -59,7 +88,8 @@ function WidgetContent() {
           <p className="text-sm text-gray-500 mb-4">Save your unique tracking link below to check back for a reply:</p>
           <a
             href={`/contact/${result}`}
-            className="block p-3 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg font-mono text-xs text-blue-600 break-all transition"
+            style={{ color: accentColor }}
+            className="block p-3 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg font-mono text-xs break-all transition"
           >
             /contact/{result}
           </a>
@@ -71,7 +101,7 @@ function WidgetContent() {
   return (
     <div className="max-w-md mx-auto mt-12 p-6 bg-white rounded-xl shadow-lg border border-gray-100 font-sans">
       <h2 className="text-lg font-bold text-gray-900 mb-1">Get in touch</h2>
-      <p className="text-xs text-gray-500 mb-4">Send a message and we'll reply directly to your tracking link.</p>
+      <p className="text-xs text-gray-500 mb-4">{welcomeMessage}</p>
       
       <form onSubmit={submit} className="space-y-3">
         <input
@@ -79,14 +109,14 @@ function WidgetContent() {
           value={name}
           onChange={e => setName(e.target.value)}
           required
-          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-300"
         />
         <input
           placeholder="Email (optional for notifications)"
           type="email"
           value={email}
           onChange={e => setEmail(e.target.value)}
-          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-300"
         />
         <textarea
           placeholder="How can we help you?"
@@ -94,13 +124,14 @@ function WidgetContent() {
           onChange={e => setMessage(e.target.value)}
           rows={4}
           required
-          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-300 resize-none"
         />
         {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm transition shadow-sm disabled:opacity-50"
+          style={{ backgroundColor: accentColor }}
+          className="w-full py-2.5 hover:opacity-90 text-white font-medium rounded-lg text-sm transition shadow-sm disabled:opacity-50"
         >
           {loading ? 'Sending...' : 'Send Message'}
         </button>

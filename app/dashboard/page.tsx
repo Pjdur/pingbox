@@ -18,6 +18,13 @@ export default function OwnerDashboard() {
   const [replyText, setReplyText] = useState('');
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+
+  // Customization state
+  const [accentColor, setAccentColor] = useState('#2563eb');
+  const [welcomeMessage, setWelcomeMessage] = useState('');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [savedConfig, setSavedConfig] = useState(false);
+
   const router = useRouter();
 
   useEffect(() => {
@@ -47,8 +54,12 @@ export default function OwnerDashboard() {
       }
 
       setSite(currentSite);
-
       if (currentSite) {
+        setAccentColor(currentSite.accent_color || '#2563eb');
+        setWelcomeMessage(
+          currentSite.welcome_message || "Send a message and we'll reply directly to your tracking link."
+        );
+
         const { data: siteThreads } = await supabase
           .from('threads')
           .select('*')
@@ -129,6 +140,26 @@ export default function OwnerDashboard() {
     });
   };
 
+  const saveWidgetSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!site) return;
+    setSavingConfig(true);
+
+    const { error } = await supabase
+      .from('sites')
+      .update({
+        accent_color: accentColor,
+        welcome_message: welcomeMessage,
+      })
+      .eq('id', site.id);
+
+    setSavingConfig(false);
+    if (!error) {
+      setSavedConfig(true);
+      setTimeout(() => setSavedConfig(false), 2000);
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push('/login');
@@ -179,6 +210,54 @@ export default function OwnerDashboard() {
           </code>
         </div>
 
+        {/* Widget Appearance Customizer */}
+        <form onSubmit={saveWidgetSettings} className="p-3 bg-white border-b space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Widget Style</span>
+            <a
+              href={`/widget?site_id=${site?.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[10px] text-blue-600 hover:underline font-medium"
+            >
+              Preview ↗
+            </a>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs text-gray-600">Accent Color</label>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="color"
+                value={accentColor}
+                onChange={(e) => setAccentColor(e.target.value)}
+                className="w-6 h-6 rounded border cursor-pointer p-0 bg-transparent"
+              />
+              <span className="text-[11px] font-mono text-gray-500 uppercase">{accentColor}</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-gray-600 block mb-1">Greeting Text</label>
+            <input
+              type="text"
+              value={welcomeMessage}
+              onChange={(e) => setWelcomeMessage(e.target.value)}
+              placeholder="Say hello..."
+              className="w-full px-2 py-1.5 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingConfig}
+            className="w-full py-1.5 bg-gray-900 hover:bg-gray-800 text-white text-xs font-medium rounded transition disabled:opacity-50"
+          >
+            {savingConfig ? 'Saving...' : savedConfig ? 'Saved!' : 'Save Style'}
+          </button>
+        </form>
+
+        {/* Threads List */}
         <div className="flex-1 overflow-y-auto divide-y">
           {threads.map((t) => (
             <div
@@ -220,9 +299,10 @@ export default function OwnerDashboard() {
                 return (
                   <div key={idx} className={`flex flex-col ${isOwner ? 'items-end' : 'items-start'}`}>
                     <div
+                      style={isOwner ? { backgroundColor: accentColor } : undefined}
                       className={`max-w-md p-3 rounded-2xl text-sm shadow-sm ${
                         isOwner
-                          ? 'bg-blue-600 text-white rounded-br-none'
+                          ? 'text-white rounded-br-none'
                           : 'bg-white border text-gray-800 rounded-bl-none'
                       }`}
                     >
@@ -243,7 +323,8 @@ export default function OwnerDashboard() {
               />
               <button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shadow-sm"
+                style={{ backgroundColor: accentColor }}
+                className="hover:opacity-90 text-white px-5 py-2 rounded-lg text-sm font-medium transition shadow-sm"
               >
                 Send
               </button>
