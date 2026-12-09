@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Pingbox",
-  description: "Pingbox: chat widget for static sites",
+  title: "PingBox",
+  description: "PingBox: chat widget for static sites",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
